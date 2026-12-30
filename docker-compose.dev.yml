@@ -1,0 +1,123 @@
+name: money-manager-dev
+
+services:
+  nginx:
+    build:
+      context: .
+      dockerfile: nginx/Dockerfile
+    ports:
+      - "127.0.0.1:${DEV_NGINX_PORT:-54304}:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    networks:
+      - internal_dev
+
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]
+    ports:
+      - "127.0.0.1:${DEV_API_PORT:-54305}:8000"
+    environment:
+      APP_VERSION: dev
+      DATABASE_URL: postgresql+psycopg://${DEV_POSTGRES_USER:-money_dev}:${DEV_POSTGRES_PASSWORD:-dev_password_change_me}@db:5432/${DEV_POSTGRES_DB:-money_manager_dev}
+      POSTGRES_HOST: db
+      POSTGRES_PORT: "5432"
+      POSTGRES_DB: ${DEV_POSTGRES_DB:-money_manager_dev}
+      POSTGRES_USER: ${DEV_POSTGRES_USER:-money_dev}
+      POSTGRES_PASSWORD: ${DEV_POSTGRES_PASSWORD:-dev_password_change_me}
+      JWT_SECRET: ${DEV_JWT_SECRET:-dev_jwt_secret_change_me_min_32_chars}
+      TZ: ${TZ:-Asia/Kolkata}
+      LOG_LEVEL: DEBUG
+      UPLOAD_DIR: /data/uploads
+      BACKUP_DIR: /data/backups/primary
+      SECONDARY_BACKUP_DIR: /data/backups/secondary
+      GOOGLE_MAPS_API_KEY: ${GOOGLE_MAPS_API_KEY:-}
+    volumes:
+      - ./backend/app:/app/app
+      - ./db/migrations:/app/migrations:ro
+      - money_dev_uploads:/data/uploads
+      - money_dev_backups:/data/backups/primary
+      - money_dev_backups_secondary:/data/backups/secondary
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - internal_dev
+
+  worker:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    command: ["python", "-m", "app.worker"]
+    environment:
+      APP_VERSION: dev
+      DATABASE_URL: postgresql+psycopg://${DEV_POSTGRES_USER:-money_dev}:${DEV_POSTGRES_PASSWORD:-dev_password_change_me}@db:5432/${DEV_POSTGRES_DB:-money_manager_dev}
+      POSTGRES_HOST: db
+      POSTGRES_PORT: "5432"
+      POSTGRES_DB: ${DEV_POSTGRES_DB:-money_manager_dev}
+      POSTGRES_USER: ${DEV_POSTGRES_USER:-money_dev}
+      POSTGRES_PASSWORD: ${DEV_POSTGRES_PASSWORD:-dev_password_change_me}
+      JWT_SECRET: ${DEV_JWT_SECRET:-dev_jwt_secret_change_me_min_32_chars}
+      TZ: ${TZ:-Asia/Kolkata}
+      LOG_LEVEL: DEBUG
+      UPLOAD_DIR: /data/uploads
+      BACKUP_DIR: /data/backups/primary
+      SECONDARY_BACKUP_DIR: /data/backups/secondary
+    volumes:
+      - ./backend/app:/app/app
+      - ./db/migrations:/app/migrations:ro
+      - money_dev_uploads:/data/uploads
+      - money_dev_backups:/data/backups/primary
+      - money_dev_backups_secondary:/data/backups/secondary
+    depends_on:
+      backend:
+        condition: service_healthy
+    networks:
+      - internal_dev
+
+  db:
+    image: postgres:16-alpine
+    ports:
+      - "127.0.0.1:${DEV_DB_PORT:-54307}:5432"
+    environment:
+      POSTGRES_DB: ${DEV_POSTGRES_DB:-money_manager_dev}
+      POSTGRES_USER: ${DEV_POSTGRES_USER:-money_dev}
+      POSTGRES_PASSWORD: ${DEV_POSTGRES_PASSWORD:-dev_password_change_me}
+      TZ: ${TZ:-Asia/Kolkata}
+    volumes:
+      - money_dev_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DEV_POSTGRES_USER:-money_dev} -d ${DEV_POSTGRES_DB:-money_manager_dev}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - internal_dev
+
+  adminer:
+    image: adminer:4
+    profiles: ["tools"]
+    ports:
+      - "127.0.0.1:${DEV_ADMINER_PORT:-54303}:8080"
+    depends_on:
+      - db
+    networks:
+      - internal_dev
+
+volumes:
+  money_dev_pgdata:
+  money_dev_uploads:
+  money_dev_backups:
+  money_dev_backups_secondary:
+
+networks:
+  internal_dev:
+    driver: bridge
