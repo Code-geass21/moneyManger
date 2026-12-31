@@ -1,0 +1,17 @@
+:root {
+    --mm-bg: #121316;
+    --mm-card: #1b1d22;
+    --mm-elevated: #23262d;
+    --mm-border: #2c303a;
+    --mm-expense: #ef5350;
+    --mm-income: #42a5f5;
+    --mm-transfer: #f3f4f6;
+}
+
+:root[data-theme="light"] {
+    --mm-bg: #f4f5f7;
+    --mm-card: #ffffff;
+    --mm-elevated: #eef0f4;
+    --mm-border: #d8dde6;
+    --mm-transfer: #18181b;
+}
