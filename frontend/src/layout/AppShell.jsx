@@ -46,7 +46,7 @@ export function AppShell({ user }) {
       <Sidebar tabs={tabs} version={meta?.version} user={user} onLogout={handleLogout} />
       <div className="flex flex-1 flex-col pb-16 md:pb-0">
         <TopBar liveConnected={liveConnected} user={user} onLogout={handleLogout} />
-        <main className="mx-auto w-full max-w-6xl flex-1 p-4 md:p-6">
+        <main className="w-full flex-1 p-4 md:p-6 lg:px-8">
           <Outlet />
         </main>
       </div>
